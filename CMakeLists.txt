@@ -18,3 +18,15 @@ include(cmake/App_factory.cmake)
 
 arduous_create_new_app(offline_inferences OfflineInferenceApp offline_inferences_app)
 arduous_create_new_app(get_embedded_ctx GetEmbeddedCtxModelApp get_embedded_ctx_model_app)
+
+add_library(${PROJECT_NAME} INTERFACE)
+target_include_directories(${PROJECT_NAME}
+    INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/include>
+)
+target_link_libraries(${PROJECT_NAME}
+    INTERFACE ort_utils
+    INTERFACE nlohmann_json::nlohmann_json
+
+)
