@@ -7,6 +7,7 @@ project(arduous
     LANGUAGES CXX C
 )
 
+option(ARDUOUS_AS_HEADER_ONLY "To set on when fetching and needing only headers" OFF)
 set(CMAKE_CXX_STANDARD 23)
 
 include(cmake/FetchFetchContent.cmake)
@@ -16,8 +17,10 @@ include(cmake/Fetch_cxxopts.cmake)
 include(cmake/Fetch_sndfile_wrapper.cmake)
 include(cmake/App_factory.cmake)
 
-arduous_create_new_app(offline_inferences OfflineInferenceApp offline_inferences_app)
-arduous_create_new_app(get_embedded_ctx GetEmbeddedCtxModelApp get_embedded_ctx_model_app)
+if(NOT ARDUOUS_AS_HEADER_ONLY)
+    arduous_create_new_app(offline_inferences OfflineInferenceApp offline_inferences_app)
+    arduous_create_new_app(get_embedded_ctx GetEmbeddedCtxModelApp get_embedded_ctx_model_app)
+endif()
 
 add_library(${PROJECT_NAME} INTERFACE)
 target_include_directories(${PROJECT_NAME}
