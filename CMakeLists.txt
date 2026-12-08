@@ -22,14 +22,15 @@ if(NOT ARDUOUS_AS_HEADER_ONLY)
     arduous_create_new_app(get_embedded_ctx GetEmbeddedCtxModelApp get_embedded_ctx_model_app)
 endif()
 
-add_library(${PROJECT_NAME} INTERFACE)
+add_library(${PROJECT_NAME} SHARED src/apps/offline_inferences_app.cpp src/utils/json_utils.cpp src/utils/audio_utils.cpp)
 target_include_directories(${PROJECT_NAME}
-    INTERFACE
+    PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/include>
 )
 target_link_libraries(${PROJECT_NAME}
-    INTERFACE ort_utils
-    INTERFACE nlohmann_json::nlohmann_json
-
+    PUBLIC ort_utils
+    PUBLIC nlohmann_json::nlohmann_json
+    PRIVATE sndfile_wrapper
+    PUBLIC cxxopts::cxxopts
 )
