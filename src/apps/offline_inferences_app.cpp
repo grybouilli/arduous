@@ -25,19 +25,46 @@ void OfflineInferenceApp::run() {
                                                       _model_io_config.sample_rate,
                                                       _model_io_config.audio_in.channels};
 
+    std::vector<float> input_audio_vec(input_audio.frames(), 0.f);
+    size_t             read_samples = 0;
+    const size_t       chunk        = 1024;
+    while (read_samples < input_audio_vec.size()) {
+        size_t to_read = std::min(chunk, input_audio_vec.size() - read_samples);
+        size_t n       = input_audio.read(input_audio_vec.data() + read_samples, to_read);
+        if (n == 0) break;
+        read_samples += n;
+    }
+    arduous::ArduousInputView model_in_buffer;
+    model_in_buffer.data        = input_audio_vec.data();
+    model_in_buffer.channels    = input_audio.channels();
+    model_in_buffer.frames      = input_audio_vec.size();
+    model_in_buffer.sample_rate = input_audio.sample_rate();
+    model_in_buffer.layout      = _model_io_config.audio_in.layout;
+    std::vector<int64_t> latencies;
+
+    auto res = process_audio(model_in_buffer, latencies);
+    std::cout << std::format("Processed {} samples\n", res.data.size());
+    // save audio output(s)
+    save_audio_output(res.info);
+    // save latencies
+    save_latencies_to_npy(latencies);
+}
+
+arduous::ArduousOutput OfflineInferenceApp::process_audio(const arduous::ArduousInputView& mix,
+                                                          std::vector<int64_t>&            latencies) {
     // prepare I/O buffers
     std::vector<float> in_buffer(_model_io_config.audio_in.length, 0.f);
     std::vector<float> model_output(_model_io_config.audio_out.channels * _model_io_config.audio_out.length, 0.f);
-    std::vector<float> output(_model_io_config.audio_out.channels * input_audio.frames(), 0.f);
+    std::vector<float> output(_model_io_config.audio_out.channels * mix.frames, 0.f);
 
     arduous::ArduousInputView  model_in_buffer;
     arduous::ArduousOutputView model_out_buffer;
     arduous::ArduousOutputView model_out_full;
 
     model_in_buffer.data        = in_buffer.data();
-    model_in_buffer.channels    = input_audio.channels();
-    model_in_buffer.frames      = 0;
-    model_in_buffer.sample_rate = input_audio.sample_rate();
+    model_in_buffer.channels    = mix.channels;
+    model_in_buffer.frames      = _model_io_config.audio_in.length;
+    model_in_buffer.sample_rate = _model_io_config.sample_rate;
     model_in_buffer.layout      = _model_io_config.audio_in.layout;
 
     model_out_buffer.data        = model_output.data();
@@ -52,31 +79,22 @@ void OfflineInferenceApp::run() {
 
     // run inferences
     // mesure latencies
-    std::vector<int64_t> latencies;
-    int                  frame_count = 0;
-    const size_t         target_frames = _model_io_config.audio_in.length;
+    int          frame_count   = 0;
+    const size_t target_frames = _model_io_config.audio_in.length;
 
-    while (true) {
-        // Keep reading until we have a full buffer or hit EOF
-        size_t filled = 0;
-        while (filled < target_frames) {
-            auto n = input_audio.read(in_buffer.data() + filled, target_frames - filled);
-            if (n <= 0) {
-                break;  // EOF (or error)
-            }
-            filled += static_cast<size_t>(n);
-        }
-
-        if (filled == 0) {
-            break;
-        }
+    size_t read = 0;
+    while (read < mix.frames) {
+        auto filled = std::min(target_frames, mix.frames - read);
+        std::memcpy(in_buffer.data(), mix.data + read, sizeof(float) * filled);
+        read += filled;
 
         if (filled < target_frames) {
             std::cout << "Padded last buffer because only " << filled << " frames were left (instead of "
                       << target_frames << ")" << std::endl;
             std::fill(in_buffer.begin() + filled, in_buffer.end(), 0.0f);
+
+            read += (mix.frames - read);
         }
-        model_in_buffer.frames = target_frames;
 
         auto beg = tic();
         _model->process(model_in_buffer, model_out_buffer);
@@ -84,12 +102,11 @@ void OfflineInferenceApp::run() {
         postprocess(model_out_buffer, model_out_full, frame_count, output.size());
         frame_count++;
     }
-    std::cout << std::format("Treated {} frames of length {}\n", frame_count, _model_io_config.audio_in.length);
-    // save audio output(s)
+
     model_out_full.frames_written = output.size();
-    save_audio_output(model_out_full);
-    save_latencies_to_npy(latencies);
-    // save latencies
+    auto res                      = arduous::ArduousOutput{.data = output, .info = model_out_full};
+    res.info.data                 = res.data.data();
+    return res;
 }
 
 void OfflineInferenceApp::postprocess(arduous::ArduousOutputView& new_output,

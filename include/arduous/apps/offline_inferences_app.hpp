@@ -31,6 +31,8 @@ class OfflineInferenceApp : public AppBase {
     }
     void run() final;
 
+    arduous::ArduousOutput process_audio(const arduous::ArduousInputView& mix, std::vector<int64_t>& latencies);    
+
    private:
     void load_model_config(const std::string model_type, const std::string path_to_config);
 

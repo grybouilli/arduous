@@ -27,7 +27,7 @@ class Convtasnet : public ModelBaseWithCPUMemory {
             _input_name  = "x";
             _output_name = "y";
         }
-    }
+    }   
 
    protected:
     int do_process(const ArduousInputView& input, ArduousOutputView& output) final {

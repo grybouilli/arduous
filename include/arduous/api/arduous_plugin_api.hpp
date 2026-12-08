@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 #include <span>
 #include <stdexcept>
+#include <utility>
 
 namespace arduous {
 
@@ -64,6 +65,11 @@ struct ArduousOutputView {
     ChannelLayout layout;      ///< Layout of the output audio data (Interleaved, Planar, or Total).
 };
 
+struct ArduousOutput {
+    std::vector<float> data;
+    ArduousOutputView  info;
+};
+
 /**
  * @brief Base class for model processing operations.
  */
@@ -109,25 +115,25 @@ class ModelBase {
      * @param out
      * @return The amount of samples written in output
      */
-    virtual int   do_process(const ArduousInputView& in, ArduousOutputView& out) = 0;
+    virtual int do_process(const ArduousInputView& in, ArduousOutputView& out) = 0;
 
     /**
      * @brief Processes \p audio using \ref _io_config and the other \ref do_process function. Can be overriden.
      * @param audio
      * @return The amount of samples written in output
      */
-    virtual int   do_process(std::span<float> audio){
+    virtual int do_process(std::span<float> audio) {
         ArduousInputView in;
-        in.channels = _io_config.audio_in.channels;
-        in.data     = audio.data();
-        in.frames   = _io_config.audio_in.length;
-        in.layout   = _io_config.audio_in.layout;
+        in.channels    = _io_config.audio_in.channels;
+        in.data        = audio.data();
+        in.frames      = _io_config.audio_in.length;
+        in.layout      = _io_config.audio_in.layout;
         in.sample_rate = _io_config.sample_rate;
 
         ArduousOutputView out;
-        out.data     = audio.data();
-        out.channels = _io_config.audio_out.channels;
-        out.layout   = _io_config.audio_out.layout;
+        out.data        = audio.data();
+        out.channels    = _io_config.audio_out.channels;
+        out.layout      = _io_config.audio_out.layout;
         out.sample_rate = _io_config.sample_rate;
 
         return do_process(in, out);
@@ -204,8 +210,11 @@ class Factory {
      */
     static Creator create(const std::string& name) {
         auto it = map().find(name);
-        if(it == map().end()){
-            throw std::runtime_error(std::format("Factory::{}: trying to create a model of type {} but it hasn't been registered in the Factory.", __FUNCTION__, name));
+        if (it == map().end()) {
+            throw std::runtime_error(std::format(
+                "Factory::{}: trying to create a model of type {} but it hasn't been registered in the Factory.",
+                __FUNCTION__,
+                name));
         }
         return it->second;
     }

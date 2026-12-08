@@ -2,7 +2,7 @@
 
 #include <arduous/api/arduous_model_io_config.hpp>
 #include <arduous/api/arduous_plugin_api.hpp>
-#include <ort_utils/ort_tensor_buffer.hpp>
+#include <ort_utils/ort_utils.hpp>
 
 namespace arduous {
 
