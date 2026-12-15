@@ -41,16 +41,13 @@ parser.add_argument(
     help="Location of arduous on target",
     default="/data/local/tmp/arduous",
 )
-parser.add_argument(
-    "--stream_delay",
-    type=int,
-    help="Streamable model sample delay in comparison to offline",
-    default=32,
-)
 
 args = parser.parse_args()
 
-
+try:
+    os.mkdir(args.fetch_loc)
+except Exception:
+    pass
 arduous = ArduousInterface(args.arduous_loc)
 dataset = DatasetHandler(args.dataset)
 models = []
@@ -75,8 +72,8 @@ metrics = dict()
 
 for model in models:
     for variant in model:
-        metrics[variant.id] = MetricsComputer(variant.fetch_loc)
-        if not arduous.path_exists(variant.ctx_path):
+        metrics[variant.id] = MetricsComputer(variant.fetch_loc, delayed_samples=variant.delay)
+        if not arduous.path_exists(variant.ctx_path) and variant.ctx_config is not None:
             print(f"Compiling model {variant.model_path} into {variant.ctx_path}")
             arduous.run_get_embedded_ctx(variant.ctx_config, variant.model_path, variant.ctx_path, variant.ep_config_path)
 
@@ -92,7 +89,7 @@ try:
             variant: ModelInterface
             for variant in model:
                 target_dir = os.path.join(variant.fetch_loc, subdir)
-                if not os.path.exists(target_dir):
+                if not os.path.exists(target_dir) or args.fresh:
                     try:
                         arduous.run_offline_inferences(variant.config, variant.ctx_path, variant.ep_config_path)
                     except Exception:
@@ -101,7 +98,7 @@ try:
                     arduous.retrieve_outputs(target_dir)
 
                 metrics[variant.id].get_latencies(output_subdir=subdir)
-                metrics[variant.id].compute_sisdr(next_s1, next_s2, subdir, args.stream_delay)
+                metrics[variant.id].compute_sisdr(next_s1, next_s2, subdir)
 
         print_progress(dataset.processed, dataset.total)
         next_files = dataset.get_next_files()

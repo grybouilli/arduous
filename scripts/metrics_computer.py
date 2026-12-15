@@ -7,11 +7,14 @@ from torchmetrics.functional.audio import scale_invariant_signal_distortion_rati
 
 
 class MetricsComputer:
-    def __init__(self, path: str):
+    def __init__(self, path: str, warm_up_buffers: int = 1, delayed_samples: int = 8):
         self.output_path = os.path.join(path)
         self.output_latencies = "latencies.npy"  # contains latencies in ms
         self.output_channel_0 = "output_channel_0.wav"
         self.output_channel_1 = "output_channel_1.wav"
+
+        self.warm_up_buffers = warm_up_buffers
+        self.delayed_samples = delayed_samples
 
         self.latencies: list[float] = []
         self.sisdr: list[float] = []
@@ -34,7 +37,7 @@ class MetricsComputer:
         return torch.from_numpy(data), sr
 
     def compute_sisdr(
-        self, path_to_s1: str, path_to_s2: str, output_subdir: str = "", delay: int = 32
+        self, path_to_s1: str, path_to_s2: str, output_subdir: str = ""
     ) -> None:
         # load path_to_s1, path_to_s2 and both self.output_channel
         # compute all 4 sisdr and add the two highest values to self.sisdr
@@ -60,7 +63,7 @@ class MetricsComputer:
             for ref, _ in refs:
                 # Outputs and references may differ slightly in length: truncate to the shortest.
                 n = min(out.shape[-1], ref.shape[-1])
-                score = scale_invariant_signal_distortion_ratio(out[delay:n], ref[:n-delay])
+                score = scale_invariant_signal_distortion_ratio(out[self.delayed_samples:n], ref[:n-self.delayed_samples])
                 scores.append(score.item())
 
         self.sisdr.extend(sorted(scores, reverse=True)[:2])
@@ -68,7 +71,7 @@ class MetricsComputer:
     def get_latencies(self, output_subdir: str = "") -> None:
         # load latencies from self.output_latencies
         # add them to self.latencies
-        latencies = np.atleast_1d(np.load(self._output_latencies_path(output_subdir)))
+        latencies = np.atleast_1d(np.load(self._output_latencies_path(output_subdir)))[self.warm_up_buffers:]
         self.latencies.extend(latencies.astype(float).ravel().tolist())
 
     @staticmethod

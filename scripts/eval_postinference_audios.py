@@ -80,6 +80,8 @@ def main():
         ests = [load_wav(q, target_sr=ref_sr)[0] for q in est_paths]
 
         lat = np.asarray(np.load(latency_path)).reshape(-1)
+        if "htp" in str(args.est_dir):
+            lat = lat[1:]
         all_latencies.append(lat)
 
         # Align lengths, compensating for the streaming delay
@@ -115,6 +117,7 @@ def main():
                 "max latency": float(np.max(lat)),
                 "s1 si-sdr": per_spk[0].item(),
                 "s2 si-sdr": per_spk[1].item(),
+                "si-sdr": (per_spk[0].item()+per_spk[1].item())/2,
             }
         )
 
@@ -144,6 +147,7 @@ def main():
         "max latency",
         "s1 si-sdr",
         "s2 si-sdr",
+        "si-sdr",
     ]
     csv_path = args.est_dir / args.csv
     with open(csv_path, "w", newline="") as f:

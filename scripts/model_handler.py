@@ -10,6 +10,7 @@ class ConfigKeys:
     config = "config"
     fetch_loc = "fetch_loc"
     accelerators = "accelerators"
+    delay = "delay"
 
 
 class Accelerators:
@@ -21,7 +22,7 @@ class ModelInterface:
 
     def __init__(
         self,
-        id : str,
+        id: str,
         model_path: str,
         ctx_path: str,
         ctx_config: str,
@@ -29,6 +30,7 @@ class ModelInterface:
         ep_config_path: str,
         fetch_loc: str,
         accelerator: str,
+        delay: int,
     ):
         self.id = id
         self.model_path = model_path
@@ -38,6 +40,7 @@ class ModelInterface:
         self.ep_config_path = ep_config_path
         self.fetch_loc = fetch_loc
         self.accelerator = accelerator
+        self.delay = delay
         try:
             os.mkdir(self.fetch_loc)
         except FileExistsError:
@@ -48,33 +51,54 @@ class ModelHandler:
 
     def __init__(self, arduous: ArduousInterface, id: str, config: dict):
         self._index = 0
-        self.ctx_paths = [
-            self._create_ctx_path(config[ConfigKeys.model_path], accelerator)
-            for accelerator in config[ConfigKeys.accelerators]
-        ]
         self.config_path = config[ConfigKeys.config]
-
         ep_config_path = self._get_ep_config_path(arduous, config[ConfigKeys.config])
-        self.ep_config_paths = [
-            self._create_ep_config_path(ep_config_path, accelerator)
-            for accelerator in config[ConfigKeys.accelerators]
-        ]
-        self.fetch_loc = [os.path.join(config[ConfigKeys.fetch_loc], f"{id}_{acc}") for acc in config[ConfigKeys.accelerators]]
-
         self.models = []
-        for ctx_path, ep_config_path_, fetch_loc, acc in zip(
-            self.ctx_paths, self.ep_config_paths, self.fetch_loc, config[ConfigKeys.accelerators]
-        ):
+
+        if config[ConfigKeys.accelerators] is not None:
+            self.ctx_paths = [
+                self._create_ctx_path(config[ConfigKeys.model_path], accelerator)
+                for accelerator in config[ConfigKeys.accelerators]
+            ]
+            self.ep_config_paths = [
+                self._create_ep_config_path(ep_config_path, accelerator)
+                for accelerator in config[ConfigKeys.accelerators]
+            ]
+            self.fetch_loc = [
+                os.path.join(config[ConfigKeys.fetch_loc], f"{id}_{acc}")
+                for acc in config[ConfigKeys.accelerators]
+            ]
+            for ctx_path, ep_config_path_, fetch_loc, acc in zip(
+                self.ctx_paths,
+                self.ep_config_paths,
+                self.fetch_loc,
+                config[ConfigKeys.accelerators],
+            ):
+                self.models.append(
+                    ModelInterface(
+                        f"{id}_{acc}",
+                        config[ConfigKeys.model_path],
+                        ctx_path,
+                        config[ConfigKeys.ctx_config],
+                        self.config_path,
+                        ep_config_path_,
+                        fetch_loc,
+                        acc,
+                        config[ConfigKeys.delay],
+                    )
+                )
+        else:
             self.models.append(
                 ModelInterface(
-                    f"{id}_{acc}",
+                    id,
                     config[ConfigKeys.model_path],
-                    ctx_path,
+                    config[ConfigKeys.ctx_path],
                     config[ConfigKeys.ctx_config],
                     self.config_path,
-                    ep_config_path_,
-                    fetch_loc,
-                    acc,
+                    ep_config_path,
+                    os.path.join(config[ConfigKeys.fetch_loc], id),
+                    None,
+                    config[ConfigKeys.delay],
                 )
             )
 
